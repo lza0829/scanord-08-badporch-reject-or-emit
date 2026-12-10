@@ -7,7 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import List
 
-from harness import batch_profiles, dual_slot, synth_parse, timing_table, wave_parse
+from harness import batch_profiles, dual_slot, shoulder_policy, synth_parse, timing_table, wave_parse
+from harness import policy_store
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "data" / "runs"
@@ -47,6 +48,7 @@ def catalog_view() -> dict:
 
 
 def run_simulation() -> dict:
+    policy_store.write_header()
     ok, log = _run("run_sim.sh")
     lines = [ln for ln in log.splitlines() if ln.strip()][-16:]
     return {
@@ -101,6 +103,8 @@ def sync_view() -> dict:
 
 
 def run_porch() -> dict:
+    # 合取前把持久化口径投影到 RTL 宏头，保证仿真/综合与页面同口径
+    policy_store.write_header()
     ok, log = _run("run_porch.sh")
     lines = [ln for ln in log.splitlines() if ln.strip()][-12:]
     return {
@@ -149,6 +153,7 @@ def coords_view() -> dict:
 
 
 def run_mid() -> dict:
+    policy_store.write_header()
     ok, log = _run("run_mid.sh")
     lines = [ln for ln in log.splitlines() if ln.strip()][-10:]
     return {
@@ -164,6 +169,7 @@ def run_mid() -> dict:
 
 
 def run_synth() -> dict:
+    policy_store.write_header()
     ok, log = _run("run_synth.sh")
     status = synth_parse.synth_status()
     latch_hit = synth_parse.latch_hit(log) if log else status["latch_hit"]
@@ -207,6 +213,7 @@ def guide_view() -> dict:
 
 
 def run_neighbor() -> dict:
+    policy_store.write_header()
     ok, log = _run("run_neighbor.sh")
     hooks_ok, hooks_log = _run("run_hooks.sh")
     lines = [ln for ln in (log + "\n" + hooks_log).splitlines() if ln.strip()][-16:]
@@ -226,6 +233,7 @@ def run_neighbor() -> dict:
 
 
 def run_suite() -> dict:
+    policy_store.write_header()
     sim = run_simulation()
     mid = run_mid()
     porch = run_porch()
@@ -234,6 +242,7 @@ def run_suite() -> dict:
     neighbor = run_neighbor()
     batch = batch_profiles.batch_view()
     coords = coords_view()
+    shoulder = shoulder_policy.shoulder_view()
     parts: List[str] = [
         f"行距/坐标：{'过' if sim['ok'] else '否'}",
         f"中途清场：{'过' if mid['ok'] else '否'}",
@@ -243,7 +252,9 @@ def run_suite() -> dict:
         f"邻签禁串：{'过' if neighbor['ok'] else '否'}",
         f"并跑时序：{'过' if batch['ok'] else '否'}",
         f"坐标校尺：{'过' if coords['ok'] else '否'}",
+        f"肩宽口径（{policy_store.MODE_CN[policy_store.current_mode()]}）：{'过' if shoulder['ok'] else '否'}",
     ]
+    # 机制健康：规则是否被正确执行（两种口径都应通过）
     ok = all(
         [
             sim["ok"],
@@ -254,18 +265,43 @@ def run_suite() -> dict:
             neighbor["ok"],
             batch["ok"],
             coords["ok"],
+            shoulder["ok"],
         ]
     )
-    report = "通关总页\n" + "\n".join(parts) + ("\n总评：通过" if ok else "\n总评：未通过")
+    # 货物放行：随肩宽口径翻转（reject 下非法肩样本判灭，deliver 下放行）
+    delivery_pass = bool(shoulder.get("delivery_pass"))
+    mode = policy_store.current_mode()
+    mode_cn = policy_store.MODE_CN[mode]
+    delivery_line = f"货物放行（{mode_cn}）：{'放行' if delivery_pass else '判灭'}"
+    parts.append(delivery_line)
+
+    report = (
+        "通关总页\n"
+        + "\n".join(parts)
+        + (
+            "\n机制合取：通过"
+            if ok
+            else "\n机制合取：未通过"
+        )
+        + ("\n货物放行：放行" if delivery_pass else "\n货物放行：判灭（拒收口径下存在非法肩样本）")
+    )
     (RUNS / "conj.txt").write_text("CONJ_PASS\n" if ok else "CONJ_FAIL\n", encoding="utf-8")
+    (RUNS / "delivery.txt").write_text(
+        f"DELIVERY_PASS mode={mode}\n" if delivery_pass else f"DELIVERY_REJECT mode={mode}\n",
+        encoding="utf-8",
+    )
     return {
         "title": "通关总页",
-        "summary": "全部通过" if ok else "未全部通过",
+        "summary": (
+            f"机制合取{'通过' if ok else '未通过'} · 货物放行{'放行' if delivery_pass else '判灭'}（{mode_cn}）"
+        ),
         "lines": parts,
         "report": report,
         "table": {
             "headers": ["门禁", "结果"],
             "rows": [[a.split("：")[0], a.split("：")[1]] for a in parts],
         },
+        # ok=机制合取健康；delivery_pass=货物放行灯，随口径翻转
         "ok": ok,
+        "delivery_pass": delivery_pass,
     }

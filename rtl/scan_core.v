@@ -24,7 +24,8 @@ module scan_core (
     output wire [3:0]           h_back_o,
     output wire [3:0]           h_front_o,
     output wire [3:0]           v_back_o,
-    output wire [3:0]           v_front_o
+    output wire [3:0]           v_front_o,
+    output wire                 shoulder_bad
 );
     wire [`X_W:0] h_count;
     wire [`Y_W:0] v_count;
@@ -67,6 +68,7 @@ module scan_core (
     wire            de_front;
     wire            de_spill;
     wire            frame_kill_unused;
+    wire            shoulder_bad_i;
     wire [`X_W-1:0] pix_x_raw;
     wire [`Y_W-1:0] pix_y_raw;
     wire            risk_latched_unused;
@@ -79,10 +81,10 @@ module scan_core (
         .pix_y   (pix_y_raw)
     );
 
-    // Empty-policy hooks (passthrough today): force real wiring work on forks.
+    // 非法肩交付分叉：客观标志进 front_class，拒收口径下灭成品 DE。
     front_class u_fc (
         .de_raw  (de_raw),
-        .in_front(1'b0),
+        .in_front(shoulder_bad_i),
         .mode_cut(1'b0),
         .de_adj  (de_front)
     );
@@ -131,18 +133,20 @@ module scan_core (
     );
 
     porch_book u_pb (
-        .clk       (clk),
-        .rst_n     (rst_n),
-        .load_en   (porch_load),
-        .h_back_i  (h_back_i),
-        .h_front_i (h_front_i),
-        .v_back_i  (v_back_i),
-        .v_front_i (v_front_i),
-        .h_back_o  (h_back_o),
-        .h_front_o (h_front_o),
-        .v_back_o  (v_back_o),
-        .v_front_o (v_front_o)
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .load_en      (porch_load),
+        .h_back_i     (h_back_i),
+        .h_front_i    (h_front_i),
+        .v_back_i     (v_back_i),
+        .v_front_i    (v_front_i),
+        .h_back_o     (h_back_o),
+        .h_front_o    (h_front_o),
+        .v_back_o     (v_back_o),
+        .v_front_o    (v_front_o),
+        .shoulder_bad (shoulder_bad_i)
     );
 
+    assign shoulder_bad = shoulder_bad_i;
     assign frame_end = v_wrap;
 endmodule

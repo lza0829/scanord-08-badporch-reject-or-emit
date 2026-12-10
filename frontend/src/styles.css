@@ -220,3 +220,69 @@ button:disabled {
     border-top: 1px solid var(--line);
   }
 }
+
+/* 肩宽口径页：口径卡片与提示灯色 */
+.mode-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.mode-card {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f4ee;
+  opacity: 0.55;
+}
+
+.mode-card.on {
+  opacity: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.mode-card p {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: #5b6570;
+  line-height: 1.5;
+}
+
+.dot {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  margin-top: 0.2rem;
+  display: inline-block;
+}
+
+.dot.red {
+  background: #c0392b;
+}
+
+.dot.green {
+  background: #2e7d32;
+}
+
+tr.row-bad {
+  background: rgba(192, 57, 43, 0.08);
+}
+
+tr.row-ok {
+  background: rgba(46, 125, 50, 0.06);
+}
+
+td.lamp-red {
+  color: #c0392b;
+  font-weight: 700;
+}
+
+td.lamp-green {
+  color: #2e7d32;
+  font-weight: 700;
+}

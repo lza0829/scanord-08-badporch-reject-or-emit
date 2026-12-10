@@ -23,6 +23,7 @@ const NAV = [
   ["/synth", "综合净室"],
   ["/dual", "双册对读"],
   ["/neighbor", "邻签禁串"],
+  ["/shoulder", "肩宽口径"],
   ["/suite", "通关总页"],
   ["/guide", "使用须知"],
 ];
@@ -41,6 +42,8 @@ function Panel({ title, data, err, busy, onRefresh, extra }) {
       {err && <p className="err">{err}</p>}
       {data?.ok === true && <span className="chip ok">本项过关</span>}
       {data?.ok === false && <span className="chip bad">本项未过</span>}
+      {data?.delivery_pass === true && <span className="chip ok">货物放行：绿</span>}
+      {data?.delivery_pass === false && <span className="chip bad">货物放行：灭</span>}
       <h2>{data?.title || title}</h2>
       <p className="summary">{data?.summary || (busy ? "读取中…" : "暂无数据")}</p>
       {!!data?.lines?.length && (
@@ -117,8 +120,119 @@ function Page({ title, path, method = "GET", runLabel }) {
   );
 }
 
-function Shell({ children }) {
+function ShoulderPage() {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const d = await api("/api/shoulder");
+      setData(d);
+    } catch (e) {
+      setErr(String(e.message || e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const switchMode = useCallback(
+    async (mode) => {
+      setBusy(true);
+      setErr("");
+      try {
+        const d = await api("/api/shoulder/mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode }),
+        });
+        setData(d);
+      } catch (e) {
+        setErr(String(e.message || e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const isReject = (data?.summary || "").includes("拒收无成品");
   return (
+    <section className="panel">
+      <div className="panel-tools">
+        <button type="button" disabled={busy} onClick={() => switchMode("reject")}>
+          切到拒收无成品
+        </button>
+        <button type="button" disabled={busy} onClick={() => switchMode("deliver")}>
+          切到仍交节拍
+        </button>
+        <button type="button" disabled={busy} onClick={load}>
+          刷新
+        </button>
+      </div>
+      {err && <p className="err">{err}</p>}
+      {data?.ok === true && <span className="chip ok">机制健康</span>}
+      {data?.ok === false && <span className="chip bad">机制错位</span>}
+      {data?.delivery_pass === true && <span className="chip ok">货物放行灯：绿</span>}
+      {data?.delivery_pass === false && <span className="chip bad">货物放行灯：灭</span>}
+      <h2>{data?.title || "肩宽口径"}</h2>
+      <p className="summary">{data?.summary || (busy ? "读取中…" : "暂无数据")}</p>
+      <div className="mode-cards">
+        <div className={`mode-card ${isReject ? "on" : ""}`}>
+          <span className="dot red" />
+          <div>
+            <strong>拒收无成品</strong>
+            <p>非法肩零成品节拍，行距成品灯灭，通关判灭；提示灯标红。</p>
+          </div>
+        </div>
+        <div className={`mode-card ${!isReject ? "on" : ""}`}>
+          <span className="dot green" />
+          <div>
+            <strong>仍交节拍</strong>
+            <p>非法肩照产整帧成品，通关不因肩宽空过；提示灯依旧标红。</p>
+          </div>
+        </div>
+      </div>
+      {!!data?.lines?.length && (
+        <ol className="facts">
+          {data.lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      )}
+      {data?.table?.headers && (
+        <table>
+          <thead>
+            <tr>
+              {data.table.headers.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(data.table.rows || []).map((row, i) => (
+              <tr key={i} className={row[2] === "非法" ? "row-bad" : "row-ok"}>
+                {row.map((cell, j) => (
+                  <td key={j} className={cell === "红" ? "lamp-red" : cell === "绿" ? "lamp-green" : ""}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function Shell({ children }) {  return (
     <div className="frame">
       <header className="mast">
         <div>
@@ -169,6 +283,7 @@ export default function App() {
         <Route path="/synth" element={<Page title="综合净室" path="/api/synth" method="POST" runLabel="跑综合" />} />
         <Route path="/dual" element={<Page title="双册对读" path="/api/dual" />} />
         <Route path="/neighbor" element={<Page title="邻签禁串" path="/api/neighbor" method="POST" runLabel="跑邻签" />} />
+        <Route path="/shoulder" element={<ShoulderPage />} />
         <Route path="/suite" element={<Page title="通关总页" path="/api/suite" method="POST" runLabel="跑通关" />} />
         <Route path="/guide" element={<Page title="使用须知" path="/api/guide" />} />
       </Routes>

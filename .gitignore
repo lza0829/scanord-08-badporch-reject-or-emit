@@ -1,0 +1,10 @@
+# 运行产物（口径状态、日志、仿真产物）
+data/runs/
+
+# 前端依赖与构建产物
+frontend/node_modules/
+frontend/dist/
+
+# Python
+__pycache__/
+*.pyc

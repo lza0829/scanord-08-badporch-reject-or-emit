@@ -10,6 +10,7 @@ module tb_porch_load;
     wire [`Y_W-1:0] pix_y;
     wire [7:0] frame_id;
     wire [3:0] h_back_o, h_front_o, v_back_o, v_front_o;
+    wire shoulder_bad;
 
     integer fail;
 
@@ -36,7 +37,8 @@ module tb_porch_load;
         .h_back_o  (h_back_o),
         .h_front_o (h_front_o),
         .v_back_o  (v_back_o),
-        .v_front_o (v_front_o)
+        .v_front_o (v_front_o),
+        .shoulder_bad(shoulder_bad)
     );
 
     initial begin

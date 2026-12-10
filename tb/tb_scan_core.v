@@ -9,6 +9,7 @@ module tb_scan_core;
     wire [`Y_W-1:0] pix_y;
     wire [7:0] frame_id;
     wire [3:0] h_back_o, h_front_o, v_back_o, v_front_o;
+    wire shoulder_bad;
 
     integer cycles, h_lows, v_lows, frames, fail;
 
@@ -35,7 +36,8 @@ module tb_scan_core;
         .h_back_o  (h_back_o),
         .h_front_o (h_front_o),
         .v_back_o  (v_back_o),
-        .v_front_o (v_front_o)
+        .v_front_o (v_front_o),
+        .shoulder_bad(shoulder_bad)
     );
 
     initial begin
